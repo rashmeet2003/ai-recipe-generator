@@ -15,8 +15,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-import type { Schema } from "../amplify/data/resource";
-
 import "./App.css";
 
 function App() {
@@ -73,18 +71,23 @@ function App() {
     setError("");
 
     try {
-      
-      const client = generateClient<Schema>({
-             authMode: "userPool",
+      const client = generateClient({
+        authMode: "userPool",
+      }) as unknown as {
+        queries: {
+          askBedrock: (input: { ingredients: string[] }) => Promise<{
+            data?: { error?: string | null; body?: string | null } | null;
+            errors?: Array<{ message: string }> | null;
+          }>;
+        };
+      };
+      const { data, errors } = await client.queries.askBedrock({
+        ingredients,
       });
-      const { data, errors } = 
-      await client.queries.askBedrock({
-      ingredients,
-    });
 
       if (errors?.length) {
         throw new Error(
-          errors.map((item) => item.message).join(", ")
+          errors.map((item: { message: string }) => item.message).join(", ")
         );
       }
 
@@ -307,7 +310,7 @@ function App() {
 
           <footer>
             <ChefHat size={17} />
-            RecipeAI · Powered by Amazon Bedrock & Claude
+            RecipeAI · Powered by OpenRouter AI
           </footer>
         </div>
       )}
