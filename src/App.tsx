@@ -1,122 +1,318 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+
+import { useState } from "react";
+import { Authenticator } from "@aws-amplify/ui-react";
+import { generateClient } from "aws-amplify/data";
+
+import {
+  ChefHat,
+  Plus,
+  X,
+  Sparkles,
+  LogOut,
+  LoaderCircle,
+  CookingPot,
+  Leaf,
+  AlertCircle,
+} from "lucide-react";
+
+import type { Schema } from "../amplify/data/resource";
+
+import "./App.css";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [ingredient, setIngredient] = useState("");
+  const [ingredients, setIngredients] = useState<string[]>([]);
+  const [recipe, setRecipe] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const suggestions = [
+    "Tomato",
+    "Paneer",
+    "Potato",
+    "Onion",
+    "Garlic",
+    "Rice",
+    "Chicken",
+    "Capsicum",
+  ];
+
+  function addIngredient(value: string) {
+    const item = value.trim();
+
+    if (!item) return;
+
+    if (
+      ingredients.some(
+        (existing) =>
+          existing.toLowerCase() === item.toLowerCase()
+      )
+    ) {
+      return;
+    }
+
+    setIngredients((previous) => [...previous, item]);
+    setIngredient("");
+    setError("");
+  }
+
+  function removeIngredient(item: string) {
+    setIngredients((previous) =>
+      previous.filter((value) => value !== item)
+    );
+  }
+
+  async function generateRecipe() {
+    if (ingredients.length === 0) {
+      setError("Please add at least one ingredient.");
+      return;
+    }
+
+    setLoading(true);
+    setRecipe("");
+    setError("");
+
+    try {
+      
+      const client = generateClient<Schema>({
+             authMode: "userPool",
+      });
+      const { data, errors } = 
+      await client.queries.askBedrock({
+      ingredients,
+    });
+
+      if (errors?.length) {
+        throw new Error(
+          errors.map((item) => item.message).join(", ")
+        );
+      }
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      if (!data?.body) {
+        throw new Error("No recipe was returned.");
+      }
+
+      setRecipe(data.body);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate recipe. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <Authenticator>
+      {({ signOut }) => (
+        <div className="app">
+          <header className="navbar">
+            <div className="brand">
+              <div className="brand-icon">
+                <ChefHat size={27} />
+              </div>
 
-      <div className="ticks"></div>
+              <div>
+                <span className="brand-name">RecipeAI</span>
+                <span className="brand-tagline">
+                  Your intelligent kitchen assistant
+                </span>
+              </div>
+            </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+            <button
+              className="logout-button"
+              onClick={signOut}
+            >
+              <LogOut size={17} />
+              Sign out
+            </button>
+          </header>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+          <main className="main-content">
+            <section className="hero-section">
+              <div className="hero-badge">
+                <Sparkles size={15} />
+                AI-POWERED COOKING
+              </div>
+
+              <h1>
+                What's in your <span>kitchen?</span>
+              </h1>
+
+              <p>
+                Turn everyday ingredients into delicious
+                recipes with the power of artificial
+                intelligence.
+              </p>
+            </section>
+
+            <section className="workspace">
+              <div className="ingredient-card">
+                <div className="section-heading">
+                  <Leaf size={23} />
+                  <div>
+                    <h2>Your ingredients</h2>
+                    <p>Add whatever you have available.</p>
+                  </div>
+                </div>
+
+                <form
+                  className="input-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addIngredient(ingredient);
+                  }}
+                >
+                  <input
+                    value={ingredient}
+                    onChange={(event) =>
+                      setIngredient(event.target.value)
+                    }
+                    placeholder="e.g. Tomato, Paneer..."
+                    maxLength={80}
+                  />
+
+                  <button
+                    className="add-button"
+                    type="submit"
+                    aria-label="Add ingredient"
+                  >
+                    <Plus size={22} />
+                  </button>
+                </form>
+
+                <div className="ingredient-tags">
+                  {ingredients.map((item) => (
+                    <div
+                      className="ingredient-tag"
+                      key={item}
+                    >
+                      {item}
+                      <button
+                        onClick={() =>
+                          removeIngredient(item)
+                        }
+                        aria-label={`Remove ${item}`}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+
+                  {ingredients.length === 0 && (
+                    <p className="empty-text">
+                      No ingredients added yet.
+                    </p>
+                  )}
+                </div>
+
+                <div className="suggestions">
+                  <p>QUICK ADD</p>
+
+                  <div className="suggestion-list">
+                    {suggestions.map((item) => (
+                      <button
+                        key={item}
+                        onClick={() =>
+                          addIngredient(item)
+                        }
+                      >
+                        <Plus size={13} />
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  className="generate-button"
+                  onClick={generateRecipe}
+                  disabled={
+                    loading || ingredients.length === 0
+                  }
+                >
+                  {loading ? (
+                    <>
+                      <LoaderCircle
+                        size={20}
+                        className="spinner"
+                      />
+                      Generating your recipe...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={20} />
+                      Generate Recipe
+                    </>
+                  )}
+                </button>
+
+                {error && (
+                  <div className="error-message" role="alert">
+                    <AlertCircle size={18} />
+                    <span>{error}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="recipe-card">
+                <div className="section-heading">
+                  <CookingPot size={23} />
+                  <div>
+                    <h2>Your recipe</h2>
+                    <p>Personalized just for you.</p>
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="recipe-placeholder">
+                    <LoaderCircle
+                      size={45}
+                      className="spinner"
+                    />
+
+                    <h3>Cooking up something special</h3>
+                    <p>
+                      Our AI chef is creating your recipe.
+                    </p>
+                  </div>
+                ) : recipe ? (
+                  <div className="recipe-content">
+                    {recipe}
+                  </div>
+                ) : (
+                  <div className="recipe-placeholder">
+                    <div className="placeholder-icon">
+                      <ChefHat size={48} />
+                    </div>
+
+                    <h3>Your next meal awaits!</h3>
+
+                    <p>
+                      Add your ingredients and generate
+                      a personalized recipe.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </section>
+          </main>
+
+          <footer>
+            <ChefHat size={17} />
+            RecipeAI · Powered by Amazon Bedrock & Claude
+          </footer>
+        </div>
+      )}
+    </Authenticator>
+  );
 }
 
-export default App
+export default App;
